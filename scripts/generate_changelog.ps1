@@ -1,6 +1,5 @@
 param(
-    [Parameter(Mandatory = $true)]
-    [string]$BaseSha,
+    [string]$BaseSha = "",
     [string]$OutputFile = "commit_log.md"
 )
 
@@ -10,7 +9,12 @@ $OutputEncoding = [System.Text.Encoding]::UTF8
 Write-Host "Generating changelog since $BaseSha..."
 
 # 1. Get commit list from git locally
-$gitCommand = "git log ""$BaseSha..HEAD"" --pretty=""format:%H|%s"""
+if ([string]::IsNullOrWhiteSpace($BaseSha)) {
+    $gitCommand = 'git log HEAD --pretty="format:%H|%s"'
+}
+else {
+    $gitCommand = "git log ""$BaseSha..HEAD"" --pretty=""format:%H|%s"""
+}
 $commitsRaw = Invoke-Expression $gitCommand
 if (-not $commitsRaw) {
     Write-Warning "No commits found in the specified range."
@@ -20,13 +24,18 @@ if (-not $commitsRaw) {
 # Convert to objects
 $commits = $commitsRaw | ConvertFrom-Csv -Delimiter '|' -Header SHA, Subject
 
+$repository = $env:GITHUB_REPOSITORY
+if ([string]::IsNullOrWhiteSpace($repository)) {
+    $repository = "ro1nxedit-creator/solo-bot"
+}
+
 # 2. Bulk fetch metadata from GitHub API to get logins
 # gh api --paginate returns a stream of JSON objects (pages)
 Write-Host "Fetching GitHub metadata..."
 try {
-    # We use -L to follow redirects and -q to filter if needed, 
+    # We use -L to follow redirects and -q to filter if needed,
     # but here we just get all commits to map SHAs.
-    $apiJson = gh api "repos/Silkroad-Developer-Community/OasisBot/commits?per_page=100" --paginate
+    $apiJson = gh api "repos/$repository/commits?per_page=100" --paginate
     $apiCommits = $apiJson | ConvertFrom-Json
 }
 catch {
@@ -51,7 +60,7 @@ foreach ($c in $commits) {
         $authorDisplay = $localName.Trim()
     }
 
-    $log += "- [$($c.Subject)](https://github.com/Silkroad-Developer-Community/OasisBot/commit/$($c.SHA)) - $authorDisplay"
+    $log += "- [$($c.Subject)](https://github.com/$repository/commit/$($c.SHA)) - $authorDisplay"
 }
 
 # 4. Save with UTF8 encoding

@@ -1,8 +1,8 @@
 [Setup]
 #define AppName "OasisBot"
-#define AppVersion "2.10.1"
+#define AppVersion "1.0.0"
 #define AppPublisher "Silkroad Developer Community"
-#define AppURL "https://github.com/Silkroad-Developer-Community/OasisBot"
+#define AppURL "https://github.com/ro1nxedit-creator/solo-bot"
 #define AppExeName "OasisBot.exe"
 
 AppName={#AppName}

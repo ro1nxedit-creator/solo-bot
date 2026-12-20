@@ -1,0 +1,123 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release (e.g., x.x.x) leave empty for nightlies"
+        required: false
+      prerelease:
+        description: "Is this a prerelease?"
+        required: true
+        type: boolean
+        default: true
+  schedule:
+    - cron: "0 0 */3 * *"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Check for new commits since last tag
+        id: check_commits
+        shell: pwsh
+        run: |
+          $latest_tag = git describe --tags --abbrev=0
+          $latestTagCommitSha = git rev-list --tags --max-count=1
+          $latestCommitSha = git rev-parse HEAD
+          echo "latest_tag=$latest_tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+          # Only proceed if changes occurred in these core directories since the last tag
+          $relevantChanges = @(git log "$latestTagCommitSha..HEAD" --oneline -- Application Botbases Dependencies Library Plugins SDUI)
+          if ($relevantChanges.Count -gt 0 -or "${{ github.event_name }}" -eq "workflow_dispatch") {
+            echo "has_new_commits=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+            echo "latest_tag_sha=$latestTagCommitSha" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          }
+          else {
+            echo "has_new_commits=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          }
+
+      - name: Get current date
+        if: steps.check_commits.outputs.has_new_commits == 'true'
+        shell: pwsh
+        run: echo "date=$(Get-Date -Format 'yyyy-MM-dd')" | Out-File -FilePath $Env:GITHUB_ENV -Append
+
+      - name: Setup Version
+        if: steps.check_commits.outputs.has_new_commits == 'true'
+        id: versioning
+        shell: pwsh
+        run: |
+          if ("${{ github.event.inputs.version }}" -ne "") {
+            python scripts/versioner.py --version "${{ github.event.inputs.version }}"
+          } else {
+            python scripts/versioner.py --nightly "${{ env.date }}"
+          }
+
+      - uses: stefanzweifel/git-auto-commit-action@v5
+        if: github.event.inputs.version != ''
+        with:
+          commit_message: "Version ${{ github.event.inputs.version }}"
+          file_pattern: "Application/OasisBot/OasisBot.csproj scripts/OasisBot.iss"
+
+      - name: Create changelog
+        if: steps.check_commits.outputs.has_new_commits == 'true'
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: .\scripts\generate_changelog.ps1 -BaseSha "${{ steps.check_commits.outputs.latest_tag_sha }}"
+
+      - name: Install .NET Core
+        if: steps.check_commits.outputs.has_new_commits == 'true'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Setup MSBuild.exe
+        if: steps.check_commits.outputs.has_new_commits == 'true'
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Handle dependencies
+        if: steps.check_commits.outputs.has_new_commits == 'true'
+        run: dotnet restore OasisBot.sln
+
+      - name: Build and Bundle
+        if: steps.check_commits.outputs.has_new_commits == 'true'
+        shell: pwsh
+        run: |
+          msbuild /p:Configuration=Release /p:Platform=x86
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          msbuild /p:Configuration=Release /p:Platform=Win32 Library/RSBot.XigncodeHost/XigncodeHost.vcxproj
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cd Build
+          7z a -tzip -mm=lzma -mx=9 "../OasisBot-Portable-${{ steps.versioning.outputs.version }}.zip" ./*
+          cd ..
+
+      - name: Build Installer (Inno Setup)
+        if: steps.check_commits.outputs.has_new_commits == 'true'
+        shell: pwsh
+        run: |
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" scripts/OasisBot.iss
+
+      - name: Create release
+        if: steps.check_commits.outputs.has_new_commits == 'true'
+        id: create_release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.version || env.date }}
+          name: ${{ github.event.inputs.version != '' && format('OasisBot {0}', github.event.inputs.version) || format('OasisBot Nightly {0}', env.date) }}
+          body_path: commit_log.md
+          prerelease: ${{ github.event.inputs.prerelease != 'false' }}
+          files: |
+            OasisBot-Portable-${{ steps.versioning.outputs.version }}.zip
+            OasisBot-Setup-${{ steps.versioning.outputs.version }}.exe
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

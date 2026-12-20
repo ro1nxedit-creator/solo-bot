@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en" data-bs-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OasisBot Wiki - FAQ</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="assets/css/style.css" rel="stylesheet" />
+    <link rel="icon" href="assets/app.ico" />
+  </head>
+  <body>
+    <header id="header"></header>
+
+    <div class="container-fluid">
+      <div class="row">
+        <main id="content" class="col-md-9 ms-sm-auto col-lg-10 px-md-4 content">
+          <h1>FAQ</h1>
+
+          <h2>How to run multiple accounts from one window</h2>
+          <p>
+            OasisBot opens with a profile dashboard. Each tab is an independent account workspace with its own client
+            and server selection, saved login, botbase, training options, and runtime status.
+          </p>
+          <ol>
+            <li>Use the <code>+</code> button on the tab strip to create a profile.</li>
+            <li>Select the tab and choose <code>Open full configuration</code> to configure that account.</li>
+            <li>Choose <code>Client</code> or <code>Clientless</code>, then use <code>Start session</code>.</li>
+            <li>After the character enters the game, use <code>Start bot</code> or <code>Stop bot</code>.</li>
+            <li>Switch tabs at any time. Other profiles keep running and their settings remain isolated.</li>
+          </ol>
+          <p>
+            Right-click a tab, or use the profile card actions, to rename, duplicate, or delete it. Deleting a profile
+            moves its data to <code>User/.deleted</code> instead of destroying it immediately. All tabs and settings are
+            restored when OasisBot restarts.
+          </p>
+          <blockquote>
+            <p>
+              [!NOTE] Clientless profiles can run side by side. If you run several profiles in client mode, use a
+              separate Silkroad client directory for each profile when your server or client requires it.
+            </p>
+          </blockquote>
+          <blockquote>
+            <p>
+              [!TIP] The dashboard supervises one worker process per active profile. This keeps the existing bot runtime
+              and plugins isolated while allowing several accounts to be controlled from the same main window.
+            </p>
+          </blockquote>
+
+          <h3>Advanced: launch a profile directly</h3>
+          <p>
+            Use <code>OasisBot.exe --profile "My profile"</code> to open a profile, or add <code>--single-profile</code>
+            to use the classic inline configuration window. The dashboard uses this same editor behind
+            <code>Open full configuration</code>.
+          </p>
+
+          <h2>Client gets stuck when issued to train</h2>
+          <p>Disable <code>Enable collision detection</code> from <code>Map</code> subsection</p>
+        </main>
+        <nav id="sidebar" class="col-md-3 col-lg-2 d-md-block sidebar"></nav>
+      </div>
+    </div>
+
+    <footer id="footer" class="footer"></footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="assets/js/main.js"></script>
+  </body>
+</html>

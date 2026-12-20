@@ -1,0 +1,41 @@
+using System.Linq;
+using RSBot.Core.Components;
+
+namespace RSBot.Core
+{
+    public class BotCL
+    {
+        public static void Initialize(string profile, bool loadViews = false)
+        {
+            ProfileManager.SetSelectedProfile(profile);
+            GlobalConfig.Load();
+            Kernel.Initialize();
+            Game.Initialize();
+            Game.InitializeArchiveFiles();
+            Game.ReferenceManager.Load();
+            Kernel.PluginManager.LoadAssemblies(!loadViews);
+            Kernel.BotbaseManager.LoadAssemblies(!loadViews);
+
+            var botName = GlobalConfig.Profile.Bot.BotbaseName;
+            var selectedBotbase = Kernel.BotbaseManager.Bots.FirstOrDefault(bot => bot.Value.Name == botName);
+            if (selectedBotbase.Value != null)
+            {
+                Kernel.Bot.SetBotbase(selectedBotbase.Value);
+            }
+            else
+            {
+                var fallback = Kernel.BotbaseManager.Bots.FirstOrDefault();
+                if (fallback.Value != null)
+                    Kernel.Bot.SetBotbase(fallback.Value);
+            }
+
+            LoadExtensions();
+        }
+
+        public static void LoadExtensions()
+        {
+            foreach (var plugin in Kernel.PluginManager.Extensions.Values)
+                plugin.Initialize();
+        }
+    }
+}
